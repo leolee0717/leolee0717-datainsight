@@ -11,8 +11,8 @@ export default function ReportsPage() {
       <a className="nav" href="/?view=explore" title="数据探索"><BarChart3 size={18}/> 数据探索</a>
       <a className="nav" href="/?view=reports" title="报告库"><FolderOpen size={18}/> 报告库</a>
       <a className="nav active" href="/reports" aria-current="page" title="报告中心"><FileText size={18}/> 报告中心</a>
-      <a className="nav" href="/research" title="行研报告"><BookOpen size={18}/> 行研报告</a>
-      <nav className="research-topic-nav" aria-label="行研报告主题">{researchTopics.map(topic => <a key={topic.id} href={"/research?topic=" + topic.id}>{topic.label}</a>)}</nav>
+      <a className="nav" href="/research" title="市场报告"><BookOpen size={18}/> 市场报告</a>
+      <nav className="research-topic-nav" aria-label="市场报告主题"><a href="/research?topic=internal">行研部门报告</a><a href="/research?topic=external">三方机构报告</a><div className="research-nested-nav">{researchTopics.map(topic => <a key={topic.id} href={"/research?topic=" + topic.id}>{topic.label}</a>)}</div></nav>
     </aside>
     <section className="main"><ReportsClient /></section>
   </div>;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, BookOpen, LayoutDashboard, BarChart3, FolderOpen, FileText, FileUp, Search, Download, ImagePlus, RefreshCw, X, ChevronDown, Trash2, LogOut, Clock, Paperclip, SlidersHorizontal, Eye, ShieldCheck } from "lucide-react";
-import { isTopicFilter, researchTopics, topicForPublisher, type TopicFilter } from "@/lib/research-topics";
+import { isTopicFilter, researchTopics, topicForPublisher, matchesTopic, topicLabel, internalPublisher, type TopicFilter } from "@/lib/research-topics";
 import { renderPdfCover } from "./pdf-cover";
 import PdfPreview from "./pdf-preview";
 
@@ -130,7 +130,7 @@ export default function ResearchClient() {
         const result = await response.json();
         if (current !== requestId.current) return;
         if (response.status === 401) { setAuthenticated(false); setIsAdmin(false); setItems([]); return; }
-        if (!response.ok) throw new Error(result.error || "读取行研报告失败");
+        if (!response.ok) throw new Error(result.error || "读取市场报告失败");
         const batch: ResearchReport[] = result.reports || [];
         all.push(...batch);
         if (batch.length < 300) break;
@@ -152,7 +152,7 @@ export default function ResearchClient() {
   function openUpload() {
     if (!isAdmin) return;
     const selected = researchTopics.find(entry => entry.id === topic);
-    if (selected) setPublisher(selected.label);
+    setPublisher(topic === "internal" ? internalPublisher : selected?.label || "BNEF");
     setFormOpen(true); setError(""); setMessage("");
   }
   async function login(e: React.FormEvent) {
@@ -194,7 +194,7 @@ export default function ResearchClient() {
       if (fileRef.current) fileRef.current.value = "";
       if (coverRef.current) coverRef.current.value = "";
       setFormOpen(false); setQuery(""); setIndustryFilter(""); setRegionFilter(""); setAuthorFilter(""); setReportTypeFilter(""); setPage(1);
-      selectTopic(topicForPublisher(publisher) || "all");
+      selectTopic(publisher === internalPublisher ? "internal" : topicForPublisher(publisher) || "external");
       setMessage(cover ? "报告与封面已保存。" : "报告已保存。可在报告卡片中补充封面。");
       await load();
     } catch(e) { setError(e instanceof Error ? e.message : "上传失败"); }
@@ -213,7 +213,7 @@ export default function ResearchClient() {
   }
   function openEdit(item: ResearchReport) {
     if (!isAdmin) return;
-    setEditing(item); setEditPublisher(researchTopics.find(entry => entry.id === topicForPublisher(item.publisher))?.label || "");
+    setEditing(item); setEditPublisher(item.publisher === internalPublisher ? internalPublisher : researchTopics.find(entry => entry.id === topicForPublisher(item.publisher))?.label || "");
     setEditAuthor(item.author || ""); setEditReportType(item.report_type || ""); setEditCover(null); setError(""); setMessage("");
   }
   async function saveEdit(e: React.FormEvent) {
@@ -244,7 +244,7 @@ export default function ResearchClient() {
   const authors = useMemo(() => Array.from(new Set(items.map(item => item.author).filter(Boolean))).sort(), [items]);
   const reportTypes = useMemo(() => Array.from(new Set(items.map(item => item.report_type).filter(Boolean))).sort(), [items]);
   const filtered = useMemo(() => items.filter(item => {
-    const inTopic = topic === "all" || topicForPublisher(item.publisher) === topic;
+    const inTopic = matchesTopic(item.publisher, topic);
     const keyword = query.trim().toLowerCase();
     return inTopic && (!industryFilter || item.industry === industryFilter) && (!regionFilter || item.region === regionFilter) &&
       (!authorFilter || item.author === authorFilter) && (!reportTypeFilter || item.report_type === reportTypeFilter) &&
@@ -268,28 +268,28 @@ export default function ResearchClient() {
       <a className="nav" href="/?view=explore" title="数据探索"><BarChart3 size={18}/> 数据探索</a>
       <a className="nav" href="/?view=reports" title="报告库"><FolderOpen size={18}/> 报告库</a>
       <a className="nav" href="/reports" title="报告中心"><FileText size={18}/> 报告中心</a>
-      <button className="nav active" onClick={() => selectTopic("all")} title="行研报告"><BookOpen size={18}/> 行研报告 <ChevronDown className="research-chevron" size={15}/></button>
-      <nav className="research-topic-nav" aria-label="行研报告主题">
-        {researchTopics.map(entry => <button key={entry.id} className={topic === entry.id ? "selected" : ""} onClick={() => selectTopic(entry.id)}>{entry.label}{authenticated && <span>{items.filter(item => topicForPublisher(item.publisher) === entry.id).length}</span>}</button>)}
+      <button className="nav active" onClick={() => selectTopic("all")} title="市场报告"><BookOpen size={18}/> 市场报告 <ChevronDown className="research-chevron" size={15}/></button>
+      <nav className="research-topic-nav" aria-label="市场报告主题">
+        <button className={topic === "internal" ? "selected" : ""} onClick={() => selectTopic("internal")}>行研部门报告{authenticated && <span>{items.filter(item => matchesTopic(item.publisher,"internal")).length}</span>}</button><button className={topic === "external" ? "selected" : ""} onClick={() => selectTopic("external")}>三方机构报告{authenticated && <span>{items.filter(item => matchesTopic(item.publisher,"external")).length}</span>}</button><div className="research-nested-nav">{researchTopics.map(entry => <button key={entry.id} className={topic === entry.id ? "selected" : ""} onClick={() => selectTopic(entry.id)}>{entry.label}{authenticated && <span>{items.filter(item => topicForPublisher(item.publisher) === entry.id).length}</span>}</button>)}</div>
       </nav>
       <div className="side-bottom"><div className="storage-icon"><BookOpen size={18}/></div><b>行研资料库</b><p>报告与封面存储于云端。</p></div>
     </aside>
     <section className="main research-main">
-      <header className="topbar research-topbar"><div className="breadcrumb">工作空间 <span>/</span> 行研报告{topic !== "all" && <><span>/</span>{researchTopics.find(entry=>entry.id===topic)?.label}</>}</div>
+      <header className="topbar research-topbar"><div className="breadcrumb">工作空间 <span>/</span> 市场报告{topic !== "all" && <><span>/</span>{topicLabel(topic)}</>}</div>
         {authenticated && <div className="research-account"><span><ShieldCheck size={15}/> {isAdmin ? "管理员" : "普通用户"}</span><button className="research-secondary" onClick={logout}><LogOut size={16}/> 退出登录</button></div>}
       </header>
       {checking ? <div className="reports-loading">正在检查访问权限…</div> : !authenticated ?
-        <div className="research-content"><section className="reports-login"><div className="reports-logo">DI</div><h1>行研报告</h1><p>输入普通用户或管理员的访问密码登录。</p>
+        <div className="research-content"><section className="reports-login"><div className="reports-logo">DI</div><h1>市场报告</h1><p>输入普通用户或管理员的访问密码登录。</p>
           <form onSubmit={login}><label htmlFor="research-password">访问密码</label><input id="research-password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required placeholder="输入访问密码"/>{loginError && <div className="reports-error" role="alert">{loginError}</div>}<button className="reports-primary" type="submit" disabled={loginBusy}>{loginBusy?"登录中…":"安全登录"}</button></form></section></div> :
         <div className="research-content">
-          <div className="research-heading"><div><h1>行研报告</h1><p>浏览行业洞察、市场追踪与研究资料</p></div>{isAdmin && <button className="research-primary" onClick={openUpload}><FileUp size={17}/> 上传报告</button>}</div>
+          <div className="research-heading"><div><h1>市场报告</h1><p>浏览行业洞察、市场追踪与研究资料</p></div>{isAdmin && <button className="research-primary" onClick={openUpload}><FileUp size={17}/> 上传报告</button>}</div>
           <div className="research-browser">
-            <aside className="research-filters" aria-label="筛选行研报告">
+            <aside className="research-filters" aria-label="筛选市场报告">
               <div className="research-filter-head"><SlidersHorizontal size={16}/><strong>筛选报告</strong></div>
               <div className="research-search"><Search size={18}/><input aria-label="搜索报告" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="搜索题目、摘要、关键词"/>{query && <button aria-label="清空搜索" onClick={()=>{setQuery("");setPage(1);}}><X size={16}/></button>}</div>
               <label>地区<select value={regionFilter} onChange={e=>{setRegionFilter(e.target.value);setPage(1);}}><option value="">全部地区</option>{regions.map(v=><option key={v}>{v}</option>)}</select></label>
               <label>行业<select value={industryFilter} onChange={e=>{setIndustryFilter(e.target.value);setPage(1);}}><option value="">全部行业</option>{industries.map(v=><option key={v}>{v}</option>)}</select></label>
-              <label>研究机构<select value={topic} onChange={e=>{if(isTopicFilter(e.target.value))selectTopic(e.target.value);}}><option value="all">全部机构</option>{researchTopics.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+              <label>研究机构<select value={topic} onChange={e=>{if(isTopicFilter(e.target.value))selectTopic(e.target.value);}}><option value="all">全部机构</option><option value="internal">行研部门报告</option><option value="external">三方机构报告</option>{researchTopics.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
               <label>报告作者<select value={authorFilter} onChange={e=>{setAuthorFilter(e.target.value);setPage(1);}}><option value="">全部作者</option>{authors.map(v=><option key={v}>{v}</option>)}</select></label>
               <label>报告类型<select value={reportTypeFilter} onChange={e=>{setReportTypeFilter(e.target.value);setPage(1);}}><option value="">全部类型</option>{reportTypes.map(v=><option key={v}>{v}</option>)}</select></label>
               <button className="research-secondary research-reset" onClick={resetFilters}><RefreshCw size={15}/> 重置筛选</button>
@@ -297,12 +297,12 @@ export default function ResearchClient() {
             <section className="research-results" aria-label="报告列表">
               {error && !formOpen && !editing && <div role="alert" className="reports-error">{error}</div>}
               {message && <div role="status" className="reports-success">{message}</div>}
-              <div className="research-result-line"><div><strong>{topic === "all" ? "全部报告" : researchTopics.find(entry=>entry.id===topic)?.label}</strong><span>{loading ? "正在加载…" : filtered.length + " 份报告"}</span></div><div className="research-result-tools"><select aria-label="报告排序" value={sort} onChange={e=>{setSort(e.target.value);setPage(1);}}><option value="newest">最新发布</option><option value="oldest">最早发布</option></select><button className="research-secondary" onClick={load} disabled={loading} aria-label="刷新报告"><RefreshCw size={15}/></button></div></div>
+              <div className="research-result-line"><div><strong>{topic === "all" ? "全部报告" : topicLabel(topic)}</strong><span>{loading ? "正在加载…" : filtered.length + " 份报告"}</span></div><div className="research-result-tools"><select aria-label="报告排序" value={sort} onChange={e=>{setSort(e.target.value);setPage(1);}}><option value="newest">最新发布</option><option value="oldest">最早发布</option></select><button className="research-secondary" onClick={load} disabled={loading} aria-label="刷新报告"><RefreshCw size={15}/></button></div></div>
               {loading && !items.length ? <div className="research-empty">正在加载报告…</div> : !filtered.length ?
-                <div className="research-empty"><BookOpen size={35} strokeWidth={1.4}/><h2>{hasFilters ? "没有匹配的报告" : "暂无报告"}</h2><p>{hasFilters ? "试试更换关键词或筛选条件。" : isAdmin ? "上传报告后将在此展示报告与摘要。" : "暂无可浏览的行研报告，请稍后查看。"}</p>{hasFilters ? <button className="research-secondary" onClick={resetFilters}>重置筛选</button> : isAdmin && <button className="research-primary" onClick={openUpload}><FileUp size={16}/> 上传报告</button>}</div> :
+                <div className="research-empty"><BookOpen size={35} strokeWidth={1.4}/><h2>{hasFilters ? "没有匹配的报告" : "暂无报告"}</h2><p>{hasFilters ? "试试更换关键词或筛选条件。" : isAdmin ? "上传报告后将在此展示报告与摘要。" : "暂无可浏览的市场报告，请稍后查看。"}</p>{hasFilters ? <button className="research-secondary" onClick={resetFilters}>重置筛选</button> : isAdmin && <button className="research-primary" onClick={openUpload}><FileUp size={16}/> 上传报告</button>}</div> :
                 <div className="research-list">{currentItems.map(item => <article className="research-entry" key={item.id}>
                   <div className="research-entry-body">
-                    <div className="research-entry-tags"><span className="research-type-tag">{item.report_type || "行研报告"}</span>{(item.industry || item.region) && [item.industry,item.region].filter(Boolean).map((tag,i)=><span key={i}>{tag}</span>)}</div>
+                    <div className="research-entry-tags"><span className="research-type-tag">{item.report_type || "市场报告"}</span>{(item.industry || item.region) && [item.industry,item.region].filter(Boolean).map((tag,i)=><span key={i}>{tag}</span>)}</div>
                     {item.publisher && <div className="research-publisher">{item.publisher}{item.author && " · " + item.author}</div>}
                     <h2><button className="research-title-link" onClick={()=>openDetail(item)}>{item.name}</button></h2>
                     {item.description && <p className="research-entry-description">{item.description}</p>}
@@ -317,17 +317,17 @@ export default function ResearchClient() {
         </div>}
     </section>
     {authenticated && detail && <div className="modal-backdrop research-dialog-backdrop" onClick={()=>{setDetail(null);setShowPdf(false);}}><section className="research-dialog research-detail-dialog" role="dialog" aria-modal="true" aria-label="报告详情" onClick={e=>e.stopPropagation()}>
-      <div className="research-dialog-head"><span className="research-type-tag">{detail.report_type || "行研报告"}</span><button className="icon-button" aria-label="关闭详情" onClick={()=>{setDetail(null);setShowPdf(false);}}><X size={20}/></button></div>
+      <div className="research-dialog-head"><span className="research-type-tag">{detail.report_type || "市场报告"}</span><button className="icon-button" aria-label="关闭详情" onClick={()=>{setDetail(null);setShowPdf(false);}}><X size={20}/></button></div>
       <h2>{detail.name}</h2><div className="research-detail-meta">{[detail.publisher, detail.author, detail.industry, detail.region, detail.published_date].filter(Boolean).join(" · ")}</div>
       <p className="research-detail-description">{detail.description || "暂无报告摘要。"}</p>
       <div className="research-detail-file"><div><Paperclip size={16}/><span>{detail.file_name} · {sizeText(Number(detail.file_size))}</span></div><div>{isPdf(detail.mime_type, detail.file_name) && !showPdf && <button className="research-secondary" onClick={()=>setShowPdf(true)}><Eye size={16}/> 在线预览</button>}<a className="research-primary" href={"/api/reports/" + detail.id + "/download"} download={detail.file_name}><Download size={16}/> 下载原文件</a></div></div>
       {showPdf ? <PdfPreview key={detail.id} id={detail.id}/> : <div className="research-detail-cover"><ReportCover item={detail} revision={coverRevisions[detail.id] || 0}/>{!isPdf(detail.mime_type, detail.file_name) && <p>此文件格式请下载后阅读完整内容。</p>}</div>}
     </section></div>}
-    {authenticated && isAdmin && formOpen && <div className="modal-backdrop research-dialog-backdrop"><section className="research-dialog" role="dialog" aria-modal="true" aria-label="上传行研报告">
-      <div className="research-dialog-head"><h2>上传行研报告</h2><button className="icon-button" aria-label="关闭" disabled={busy} onClick={()=>{setFormOpen(false);setError("");}}><X size={20}/></button></div>
+    {authenticated && isAdmin && formOpen && <div className="modal-backdrop research-dialog-backdrop"><section className="research-dialog" role="dialog" aria-modal="true" aria-label="上传市场报告">
+      <div className="research-dialog-head"><h2>上传市场报告</h2><button className="icon-button" aria-label="关闭" disabled={busy} onClick={()=>{setFormOpen(false);setError("");}}><X size={20}/></button></div>
       <form className="research-input-grid" onSubmit={upload}>
         <label className="research-span">报告题目 <input value={name} onChange={e=>setName(e.target.value)} placeholder="不填写则使用文件名"/></label>
-        <label>研究机构<select value={publisher} onChange={e=>setPublisher(e.target.value)}>{researchTopics.map(entry=><option key={entry.id}>{entry.label}</option>)}</select></label>
+        <label>研究机构<select value={publisher} onChange={e=>setPublisher(e.target.value)}><option>{internalPublisher}</option>{researchTopics.map(entry=><option key={entry.id}>{entry.label}</option>)}</select></label>
         <label>报告作者<input value={author} onChange={e=>setAuthor(e.target.value)} placeholder="选填"/></label>
         <label>报告类型<select value={reportType} onChange={e=>setReportType(e.target.value)}><option value="">未分类</option>{REPORT_TYPES.map(v=><option key={v}>{v}</option>)}</select></label>
         <label>发布日期<input type="date" value={publishedDate} onChange={e=>setPublishedDate(e.target.value)}/></label>
@@ -341,7 +341,7 @@ export default function ResearchClient() {
       </form>
     </section></div>}
     {authenticated && isAdmin && editing && <div className="modal-backdrop research-dialog-backdrop"><section className="research-dialog research-edit-dialog" role="dialog" aria-modal="true" aria-label="编辑报告"><div className="research-dialog-head"><h2>编辑报告</h2><button className="icon-button" aria-label="关闭" disabled={editBusy} onClick={()=>{setEditing(null);setError("");}}><X size={20}/></button></div><p>{editing.name}</p>
-      <form className="research-input-grid" onSubmit={saveEdit}><label className="research-span">研究机构<select value={editPublisher} onChange={e=>setEditPublisher(e.target.value)}><option value="">保留原机构：{editing.publisher || "未填写"}</option>{researchTopics.map(entry=><option key={entry.id}>{entry.label}</option>)}</select></label><label className="research-span">报告作者<input value={editAuthor} onChange={e=>setEditAuthor(e.target.value)} /></label><label className="research-span">报告类型<select value={editReportType} onChange={e=>setEditReportType(e.target.value)}><option value="">未分类</option>{Array.from(new Set([...REPORT_TYPES, ...reportTypes])).map(v=><option key={v}>{v}</option>)}</select></label><label className="research-span research-upload-field">替换封面（选填）<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setEditCover(e.target.files?.[0] || null)}/></label>{error && <div className="reports-error research-span" role="alert">{error}</div>}<div className="research-dialog-actions research-span"><button type="button" className="research-secondary" disabled={editBusy} onClick={()=>{setEditing(null);setError("");}}>取消</button><button type="submit" className="research-primary" disabled={editBusy}>{editBusy?"保存中…":"保存修改"}</button></div></form>
+      <form className="research-input-grid" onSubmit={saveEdit}><label className="research-span">研究机构<select value={editPublisher} onChange={e=>setEditPublisher(e.target.value)}><option value="">保留原机构：{editing.publisher || "未填写"}</option><option>{internalPublisher}</option>{researchTopics.map(entry=><option key={entry.id}>{entry.label}</option>)}</select></label><label className="research-span">报告作者<input value={editAuthor} onChange={e=>setEditAuthor(e.target.value)} /></label><label className="research-span">报告类型<select value={editReportType} onChange={e=>setEditReportType(e.target.value)}><option value="">未分类</option>{Array.from(new Set([...REPORT_TYPES, ...reportTypes])).map(v=><option key={v}>{v}</option>)}</select></label><label className="research-span research-upload-field">替换封面（选填）<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setEditCover(e.target.files?.[0] || null)}/></label>{error && <div className="reports-error research-span" role="alert">{error}</div>}<div className="research-dialog-actions research-span"><button type="button" className="research-secondary" disabled={editBusy} onClick={()=>{setEditing(null);setError("");}}>取消</button><button type="submit" className="research-primary" disabled={editBusy}>{editBusy?"保存中…":"保存修改"}</button></div></form>
     </section></div>}
   </main>;
 }

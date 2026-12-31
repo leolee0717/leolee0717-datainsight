@@ -88,8 +88,8 @@ export default function Home() {
       <button className={active === "explore" ? "nav active" : "nav"} onClick={() => setActive("explore")} title="数据探索"><BarChart3 size={18}/> 数据探索</button>
       <button className={active === "reports" ? "nav active" : "nav"} onClick={() => setActive("reports")} title="报告库"><FolderOpen size={18}/> 报告库 <span className="count">{reports.length}</span></button>
       <a className="nav" href="/reports" title="报告中心"><FileText size={18}/> 报告中心</a>
-      <a className="nav" href="/research" title="行研报告"><BookOpen size={18}/> 行研报告</a>
-      <nav className="research-topic-nav" aria-label="行研报告主题">{researchTopics.map(topic => <a key={topic.id} href={"/research?topic=" + topic.id}>{topic.label}</a>)}</nav>
+      <a className="nav" href="/research" title="市场报告"><BookOpen size={18}/> 市场报告</a>
+      <nav className="research-topic-nav" aria-label="市场报告主题"><a href="/research?topic=internal">行研部门报告</a><a href="/research?topic=external">三方机构报告</a><div className="research-nested-nav">{researchTopics.map(topic => <a key={topic.id} href={"/research?topic=" + topic.id}>{topic.label}</a>)}</div></nav>
       <div className="side-bottom"><div className="storage-icon"><CloudUpload size={18}/></div><b>云端工作区</b><p>项目报告与行业研究资料统一存储。</p><span className="local-tag">CLOUD STORAGE</span></div>
     </aside>
     <section className="main">
