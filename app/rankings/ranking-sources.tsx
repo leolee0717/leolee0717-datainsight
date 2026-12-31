@@ -1,0 +1,16 @@
+"use client";
+import {useEffect,useState} from "react";
+import type {RankingCategory} from "@/lib/rankings";
+type Item={id:string;title:string;description:string;url:string|null;has_pdf:boolean;created_at:string};
+export default function RankingSources({category,role}:{category:RankingCategory;role:"admin"|"viewer"}){
+ const [items,setItems]=useState<Item[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false),[preview,setPreview]=useState(""),[query,setQuery]=useState("");
+ const endpoint="/api/ranking-sources?category="+category;
+ async function load(){const r=await fetch(endpoint,{cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error);setItems(d.items);}
+ useEffect(()=>{void load().catch(e=>setError(e.message));},[category]);
+ async function add(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget;setBusy(true);setError("");try{const r=await fetch(endpoint,{method:"POST",body:new FormData(form)});const d=await r.json();if(!r.ok)throw Error(d.error);form.reset();await load();}catch(e){setError(e instanceof Error?e.message:"保存失败");}finally{setBusy(false);}}
+ async function remove(id:string){if(!confirm("确认删除此资料？"))return;setBusy(true);try{const r=await fetch(endpoint+"&id="+encodeURIComponent(id),{method:"DELETE"});if(!r.ok)throw Error("删除失败");setPreview("");await load();}catch(e){setError(e instanceof Error?e.message:"删除失败");}finally{setBusy(false);}}
+ return <section className="panel ranking-panel" style={{marginTop:24,padding:20}}><h2>榜单资料 · PDF 与链接</h2><p>浏览原始榜单文件及来源网页。</p>
+ {role==="admin"&&<form onSubmit={add} style={{display:"grid",gap:10,margin:"16px 0"}}><label>标题<input className="modal-input" name="title" required maxLength={300}/></label><label>内容摘要<textarea className="modal-input" name="description" maxLength={10000}/></label><label>来源链接<input className="modal-input" name="url" type="url" placeholder="https://"/></label><label>PDF 文件（最大12MB）<input name="pdf" type="file" accept=".pdf,application/pdf"/></label><button className="button primary" disabled={busy}>添加榜单资料</button></form>}
+ {error&&<p role="alert" className="reports-error">{error}</p>}<input className="modal-input" placeholder="搜索资料标题或摘要" value={query} onChange={e=>setQuery(e.target.value)}/>
+ {items.filter(i=>(i.title+" "+i.description).toLowerCase().includes(query.toLowerCase())).map(i=><article key={i.id} style={{borderBottom:"1px solid #ddd",padding:"16px 0"}}><h3>{i.title}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{i.description}</p><small>{new Date(i.created_at).toLocaleDateString("zh-CN")}</small><div style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:8}}>{i.has_pdf&&<><button className="button outline" onClick={()=>setPreview(preview===i.id?"":i.id)}>{preview===i.id?"关闭预览":"在线预览PDF"}</button><a className="button outline" href={endpoint+"&id="+i.id+"&download=1"}>下载PDF</a></>}{i.url&&<a className="button outline" href={i.url} target="_blank" rel="noopener noreferrer">打开来源网页</a>}{role==="admin"&&<button className="button outline" disabled={busy} onClick={()=>void remove(i.id)}>删除</button>}</div>{preview===i.id&&i.has_pdf&&<iframe title={i.title} src={endpoint+"&id="+i.id} style={{width:"100%",height:650,border:0,marginTop:12}}/>}</article>)}{!items.length&&<p>暂无榜单资料。</p>}</section>;
+}

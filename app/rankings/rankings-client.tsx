@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDownToLine, FileUp, LogOut, Search, ShieldCheck, Trophy, RefreshCw, X } from "lucide-react";
+import RankingSources from "./ranking-sources";
 import WorkspaceSidebar from "@/app/components/workspace-sidebar";
 import { isRankingCategory, rankingCategories, rankingLabel, numericColumns, rankRows, validateRankingData, MAX_RANKING_BYTES, type RankingCategory, type RankingData } from "@/lib/rankings";
 
@@ -149,6 +150,7 @@ export default function RankingsClient() {
             <div className="table-wrap"><table className="ranking-table"><thead><tr><th>排名</th>{data.headers.map((header,i)=><th key={i} className={i===metric?"ranking-metric":""}>{header}{i===metric?" ↓":""}</th>)}</tr></thead><tbody>{filtered.slice((current-1)*50,current*50).map(entry=><tr key={entry.index}><td><span className={entry.rank!==null && entry.rank<=3?"rank-top":""}>{entry.rank ?? "—"}</span></td>{entry.row.map((value,i)=><td key={i} className={i===metric?"ranking-metric":""}>{value || "—"}</td>)}</tr>)}</tbody></table>{!filtered.length && <div className="empty">没有匹配的记录。</div>}</div>
             <div className="ranking-pagination"><span>共 {filtered.length} 条 · 并列值同名次，缺失指标不参与排名</span><div><button className="button outline" disabled={current<=1} onClick={()=>setPage(current-1)}>上一页</button><span>{current} / {pages}</span><button className="button outline" disabled={current>=pages} onClick={()=>setPage(current+1)}>下一页</button></div></div>
           </section>}
+          <RankingSources key={category} category={category} role={role}/>
         </div>}
     </section>
     {draft && role==="admin" && <div className="modal-backdrop"><section className="modal ranking-modal" role="dialog" aria-modal="true" aria-label="导入榜单"><div className="modal-head"><div><h2>导入{label}榜单</h2><p>{draft.fileName} · {draft.rows.length} 条记录</p></div><button className="icon-button" aria-label="关闭" disabled={saving} onClick={()=>{setDraft(null);setError("")}}><X size={18}/></button></div><form onSubmit={save}><label>名称列<select className="modal-input" value={draft.nameIndex} onChange={e=>setDraft({...draft,nameIndex:Number(e.target.value)})}>{draft.headers.map((v,i)=><option key={i} value={i}>{v}</option>)}</select></label><label>默认排名指标<select className="modal-input" value={draft.metricIndex} onChange={e=>setDraft({...draft,metricIndex:Number(e.target.value)})}>{numericColumns(draft).map(i=><option key={i} value={i}>{draft.headers[i]}</option>)}</select></label><p className="ranking-import-note">保存后所有已登录用户可查看本分类最新榜单。已有榜单将被替换，其他分类不受影响。</p>{error && <div className="reports-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="button ghost" disabled={saving} onClick={()=>{setDraft(null);setError("")}}>取消</button><button type="submit" className="button primary" disabled={saving}>{saving?"保存中…":"保存至云端"}</button></div></form></section></div>}
