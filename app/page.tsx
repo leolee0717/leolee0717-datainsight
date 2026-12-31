@@ -108,7 +108,7 @@ export default function Home() {
     </aside>
 
     <section className="main">
-      <header className="topbar"><div className="breadcrumb">工作空间 <span>/</span> {active === "reports" ? "报告库" : active === "explore" ? "数据探索" : "数据总览"}</div><div className="top-actions"><button className="button ghost" onClick={() => inputRef.current?.click()}><CloudUpload size={16}/> 上传数据</button><button className="button primary" onClick={() => setShowSave(true)}><Plus size={16}/> 生成报告</button><input ref={inputRef} hidden type="file" accept=".csv,.tsv,text/csv" onChange={e => upload(e.target.files?.[0])}/></div></header>
+      <header className="topbar"><div className="breadcrumb">工作空间 <span>/</span> {active === "reports" ? "报告库" : active === "explore" ? "数据探索" : "数据总览"}</div><div className="top-actions"><a className="button ghost" href="/reports">报告中心</a><button className="button ghost" onClick={() => inputRef.current?.click()}><CloudUpload size={16}/> 上传数据</button><button className="button primary" onClick={() => setShowSave(true)}><Plus size={16}/> 生成报告</button><input ref={inputRef} hidden type="file" accept=".csv,.tsv,text/csv" onChange={e => upload(e.target.files?.[0])}/></div></header>
       <div className="content">
         {active !== "reports" ? <>
           <div className="page-heading"><div><div className="eyebrow">DATA ANALYTICS / WORKSPACE</div><h1>{active === "explore" ? "数据探索" : "数据总览"}</h1><p>让数据更清晰，让决策更有依据。</p></div><button className="button outline" onClick={exportCsv}><ArrowDownToLine size={16}/> 导出 CSV</button></div>
