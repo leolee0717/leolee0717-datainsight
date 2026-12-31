@@ -26,6 +26,7 @@ const admin = await login(adminPassword, "admin");
 const id = "11111111-1111-4111-8111-111111111111";
 const writes = [
   ["/api/reports", "POST", { category: "research" }],
+  ["/api/rankings?category=power", "PUT", {}],
   ["/api/reports", "POST", { category: "general" }],
   ["/api/reports/" + id, "DELETE", undefined],
   ["/api/reports/" + id, "PATCH", { publisher: "BNEF" }],
@@ -44,8 +45,11 @@ assert.equal((await request("/api/reports", "POST", admin, {})).status, 400);
 assert.equal((await request("/api/reports/" + id, "PATCH", admin, { publisher: "Invalid" })).status, 400);
 assert.equal((await request("/api/reports/" + id + "/cover", "PUT", admin, {})).status, 400);
 assert.equal((await request("/api/reports", "GET")).status, 401);
+assert.equal((await request("/api/rankings?category=power", "GET")).status, 401);
+assert.equal((await request("/api/rankings?category=unknown", "GET", viewer)).status, 400);
+assert.equal((await request("/api/rankings?category=power", "PUT", admin, {})).status, 400);
 assert.equal((await request("/api/reports/" + id + "/download")).status, 401);
 assert.equal((await request("/api/reports/" + id + "/cover")).status, 401);
 const wrong = await request("/api/auth/report-login", "POST", "", { password: "invalid-password" });
 assert.equal(wrong.status, 401);
-console.log("PASS: viewer/admin roles, legacy and forged cookies, 5 guarded write requests, admin validation and unauthenticated reads.");
+console.log("PASS: viewer/admin roles, legacy and forged cookies, 6 guarded write requests, admin validation and unauthenticated reads.");

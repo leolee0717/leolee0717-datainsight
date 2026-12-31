@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, BookOpen, LayoutDashboard, BarChart3, FolderOpen, FileText, FileUp, Search, Download, ImagePlus, RefreshCw, X, ChevronDown, Trash2, LogOut, Clock, Paperclip, SlidersHorizontal, Eye, ShieldCheck } from "lucide-react";
 import { isTopicFilter, researchTopics, topicForPublisher, matchesTopic, topicLabel, internalPublisher, type TopicFilter } from "@/lib/research-topics";
+import WorkspaceSidebar from "@/app/components/workspace-sidebar";
 import { renderPdfCover } from "./pdf-cover";
 import PdfPreview from "./pdf-preview";
 
@@ -261,19 +262,7 @@ export default function ResearchClient() {
   const currentItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return <main className="shell research-shell">
-    <aside className="sidebar workspace-sidebar">
-      <a className="brand workspace-brand" href="/"><div className="brand-icon"><Activity size={21}/></div><div><b>DataInsight</b><small>DATA WORKSPACE</small></div></a>
-      <div className="nav-label">工作空间</div>
-      <a className="nav" href="/" title="数据总览"><LayoutDashboard size={18}/> 数据总览</a>
-      <a className="nav" href="/?view=explore" title="数据探索"><BarChart3 size={18}/> 数据探索</a>
-      <a className="nav" href="/?view=reports" title="报告库"><FolderOpen size={18}/> 报告库</a>
-      <a className="nav" href="/reports" title="报告中心"><FileText size={18}/> 报告中心</a>
-      <button className="nav active" onClick={() => selectTopic("all")} title="市场报告"><BookOpen size={18}/> 市场报告 <ChevronDown className="research-chevron" size={15}/></button>
-      <nav className="research-topic-nav" aria-label="市场报告主题">
-        <button className={topic === "internal" ? "selected" : ""} onClick={() => selectTopic("internal")}>行研部门报告{authenticated && <span>{items.filter(item => matchesTopic(item.publisher,"internal")).length}</span>}</button><button className={topic === "external" ? "selected" : ""} onClick={() => selectTopic("external")}>三方机构报告{authenticated && <span>{items.filter(item => matchesTopic(item.publisher,"external")).length}</span>}</button><div className="research-nested-nav">{researchTopics.map(entry => <button key={entry.id} className={topic === entry.id ? "selected" : ""} onClick={() => selectTopic(entry.id)}>{entry.label}{authenticated && <span>{items.filter(item => topicForPublisher(item.publisher) === entry.id).length}</span>}</button>)}</div>
-      </nav>
-      <div className="side-bottom"><div className="storage-icon"><BookOpen size={18}/></div><b>行研资料库</b><p>报告与封面存储于云端。</p></div>
-    </aside>
+    <WorkspaceSidebar page="research" topic={topic} onTopic={selectTopic} topicCounts={authenticated ? Object.fromEntries((["all", "internal", "external", ...researchTopics.map(t => t.id)] as TopicFilter[]).map(t => [t, items.filter(item => matchesTopic(item.publisher, t)).length])) : undefined}/>
     <section className="main research-main">
       <header className="topbar research-topbar"><div className="breadcrumb">工作空间 <span>/</span> 市场报告{topic !== "all" && <><span>/</span>{topicLabel(topic)}</>}</div>
         {authenticated && <div className="research-account"><span><ShieldCheck size={15}/> {isAdmin ? "管理员" : "普通用户"}</span><button className="research-secondary" onClick={logout}><LogOut size={16}/> 退出登录</button></div>}

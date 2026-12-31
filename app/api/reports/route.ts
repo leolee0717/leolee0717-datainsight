@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  if (!(await hasReportSession())) return NextResponse.json({ error: "请先登录报告中心" }, { status: 401 });
+  if (!(await hasReportSession())) return NextResponse.json({ error: "请先登录平台" }, { status: 401 });
   try {
     await ensureReportsTable();
     const q = (request.nextUrl.searchParams.get("q") || "").trim();

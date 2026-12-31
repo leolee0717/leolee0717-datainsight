@@ -57,7 +57,7 @@ export async function hasReportSession() {
 }
 export async function requireReportAdmin() {
   const role = await getReportRole();
-  if (!role) return NextResponse.json({ error: "请先登录报告中心" }, { status: 401 });
+  if (!role) return NextResponse.json({ error: "请先登录平台" }, { status: 401 });
   if (role !== "admin") return NextResponse.json({ error: "仅管理员可以上传、编辑或删除报告" }, { status: 403 });
   return null;
 }

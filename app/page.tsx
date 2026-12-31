@@ -11,7 +11,7 @@ import {
   TrendingUp, X
 } from "lucide-react";
 
-import { researchTopics } from "@/lib/research-topics";
+import WorkspaceSidebar from "@/app/components/workspace-sidebar";
 
 type Row = Record<string, string | number>;
 type SavedReport = { id: string; name: string; createdAt: string; summary: string; html: string };
@@ -81,17 +81,7 @@ export default function Home() {
   function exportCsv() { download("datainsight-data.csv", Papa.unparse(rows), "text/csv"); }
 
   return <main className="shell">
-    <aside className="sidebar workspace-sidebar">
-      <div className="brand"><div className="brand-icon"><Activity size={21}/></div><div><b>DataInsight</b><small>DATA WORKSPACE</small></div></div>
-      <div className="nav-label">工作空间</div>
-      <button className={active === "overview" ? "nav active" : "nav"} onClick={() => setActive("overview")} title="数据总览"><LayoutDashboard size={18}/> 数据总览</button>
-      <button className={active === "explore" ? "nav active" : "nav"} onClick={() => setActive("explore")} title="数据探索"><BarChart3 size={18}/> 数据探索</button>
-      <button className={active === "reports" ? "nav active" : "nav"} onClick={() => setActive("reports")} title="报告库"><FolderOpen size={18}/> 报告库 <span className="count">{reports.length}</span></button>
-      <a className="nav" href="/reports" title="报告中心"><FileText size={18}/> 报告中心</a>
-      <a className="nav" href="/research" title="市场报告"><BookOpen size={18}/> 市场报告</a>
-      <nav className="research-topic-nav" aria-label="市场报告主题"><a href="/research?topic=internal">行研部门报告</a><a href="/research?topic=external">三方机构报告</a><div className="research-nested-nav">{researchTopics.map(topic => <a key={topic.id} href={"/research?topic=" + topic.id}>{topic.label}</a>)}</div></nav>
-      <div className="side-bottom"><div className="storage-icon"><CloudUpload size={18}/></div><b>云端工作区</b><p>项目报告与行业研究资料统一存储。</p><span className="local-tag">CLOUD STORAGE</span></div>
-    </aside>
+    <WorkspaceSidebar page="home" view={active} reportCount={reports.length} onView={setActive}/>
     <section className="main">
       <header className="topbar"><div className="breadcrumb">工作空间 <span>/</span> {active === "reports" ? "报告库" : active === "explore" ? "数据探索" : "数据总览"}</div><div className="top-actions"><button className="button ghost" onClick={() => inputRef.current?.click()}><CloudUpload size={16}/> 上传数据</button><button className="button primary" onClick={() => setShowSave(true)}><Plus size={16}/> 生成报告</button><input ref={inputRef} hidden type="file" accept=".csv,.tsv,text/csv" onChange={e => upload(e.target.files?.[0])}/></div></header>
       <div className="content">

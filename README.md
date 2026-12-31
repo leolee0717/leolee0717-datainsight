@@ -5,8 +5,9 @@
 ## 功能
 - CSV / TSV 数据上传、解析、指标统计、趋势图与数据预览
 - CSV 数据导出、HTML 分析报告生成
-- 独立报告中心：云端文件存储、浏览、关键词查询、类型筛选、下载和删除
-- 报告中心密码登录（HttpOnly 会话 Cookie）
+- 市场报告：行研部门报告与三方机构报告的云端存储、浏览、检索、下载和管理
+- 数据榜单：动力、储能和 Tier1，支持 CSV 导入、按指标排名、搜索及导出
+- 市场报告与数据榜单共用密码登录（HttpOnly 会话 Cookie）
 - 支持 PDF、Word、Excel、PowerPoint、CSV、HTML 及其他文件类型，单文件最大 12 MB
 
 ## 本地运行
@@ -21,15 +22,15 @@ npm run dev
 1. 在同一个 Railway Project 中新增 PostgreSQL 服务。
 2. 在 DataInsight 应用服务的 Variables 中添加：
    - `DATABASE_URL`：引用 PostgreSQL 服务提供的连接字符串（Railway 通常可使用变量引用，例如 `${{Postgres.DATABASE_URL}}`，具体服务名以你的项目为准）。
-   - `REPORTS_ACCESS_PASSWORD`：你自行设置的报告中心登录密码。
+   - `REPORTS_ACCESS_PASSWORD`：你自行设置的普通用户访问密码。
    - `SESSION_SECRET`：至少 32 个字符的随机字符串。可用 `openssl rand -base64 48` 生成。
-3. 重新部署 DataInsight。首次访问报告中心时，服务端会自动创建 `datainsight_reports` 表。
-4. 访问 `/reports`，使用 `REPORTS_ACCESS_PASSWORD` 登录。
+3. 重新部署 DataInsight。首次访问市场报告时，服务端会自动创建 `datainsight_reports` 表。
+4. 访问 `/research` 或 `/rankings`，使用 `REPORTS_ACCESS_PASSWORD` 登录。
 
 ## 数据说明
-报告文件内容与元数据保存在 PostgreSQL 的 `datainsight_reports` 表中；退出登录不会删除报告。报告中心 API 要求有效登录会话。文件上限为 12 MB，列表最多返回最近 300 份报告。
+报告文件内容与元数据保存在 PostgreSQL 的 `datainsight_reports` 表中；退出登录不会删除报告。报告 API 要求有效登录会话。文件上限为 12 MB，列表最多返回最近 300 份报告。
 
-现有首页的旧版“报告库”仍使用浏览器 localStorage。需要迁移的旧报告，可先在原报告库下载 HTML，再进入新报告中心上传；旧数据不会自动迁移。
+现有首页的旧版“报告库”仍使用浏览器 localStorage。需要迁移的旧报告，可先在原报告库下载 HTML，再进入市场报告上传；旧数据不会自动迁移。
 
 ## 技术栈
 Next.js 15、React 18、TypeScript、PostgreSQL（pg）、Recharts、PapaParse、Lucide。
@@ -37,7 +38,7 @@ Next.js 15、React 18、TypeScript、PostgreSQL（pg）、Recharts、PapaParse�
 ## 市场报告（/research）
 
 左侧导航和主题页支持 BNEF、Infolink、SNE Research、Mobility Global。既有市场报告按发布机构名称自动匹配；无法匹配的报告保留在「全部」，可手动调整主题。卡片可展示自定义 JPG/PNG/WebP 封面（2 MB 内），PDF 未指定封面时在浏览器通过 PDF.js 提取首页。对于旧 PDF，在访问卡片时尝试渲染首页；受密码保护或无法解析的文件可手动补充封面。报告文件仍限制为 12 MB。
-现有数据库会在首次使用时自动增加两个可空封面字段，不需要添加新的环境变量。所有报告与封面接口继续使用原报告中心登录会话。
+现有数据库会在首次使用时自动增加两个可空封面字段，不需要添加新的环境变量。所有报告与封面接口继续使用原报告登录会话。
 
 ### 权限和报告列表升级
 
@@ -45,6 +46,14 @@ Next.js 15、React 18、TypeScript、PostgreSQL（pg）、Recharts、PapaParse�
 
 同一个登录入口根据正确的密码签发带服务器签名的角色会话。普通用户只能浏览、检索、下载及 PDF 在线预览；管理员还可上传、删除、修改研究机构、作者、报告类型及封面。未配置独立管理员密码时所有普通登录都是只读；旧会话自动降为普通用户，管理员需要退出后使用新密码重新登录。两个密码不得相同（相同则只有普通用户权限）。
 
-所有云端报告写入接口均在服务器端验证管理员权限，未登录返回 401，普通用户返回 403。此权限适用于 /research 和 /reports，不影响首页本地数据分析及浏览器本地报告。数据库首次访问自动添加作者与报告类型字段，原报告和封面保留。已存报告可由管理员补录作者和报告类型。非 PDF 格式支持详情与封面浏览、原文件下载，不做在线全文解析。
+所有云端报告写入接口均在服务器端验证管理员权限，未登录返回 401，普通用户返回 403。此权限适用于 /research 和 /rankings，不影响首页本地数据分析及浏览器本地报告。数据库首次访问自动添加作者与报告类型字段，原报告和封面保留。已存报告可由管理员补录作者和报告类型。非 PDF 格式支持详情与封面浏览、原文件下载，不做在线全文解析。
 
 市场报告分为行研部门报告（发布机构为行研部门）和三方机构报告（其他发布机构，含 BNEF、Infolink、SNE Research、Mobility Global）。保留原 /research 路径及报告数据。
+
+
+## 数据榜单（/rankings）
+
+- 左侧树形目录展开数据榜单，可进入动力、储能、Tier1；展开市场报告及三方机构报告可选择机构。旧 `/reports` 入口重定向至市场报告。旧报告中心文件仍保存在原数据库中，未删除。
+- 复用既有登录与管理员权限，普通用户可浏览、搜索和下载完整排名，管理员可导入 CSV/TSV 并替换单个分类最新榜单。
+- 文件第一行为列名，至少一个名称列及一个数值指标列；数值列允许缺失，单位应写在表头。支持选择默认排名指标，数值降序、并列同名次，缺失指标不参与排名。限 1 MB 解析后数据、5000 行、35 列。
+- 数据存入独立 PostgreSQL 表 `datainsight_rankings`（每个分类一个当前榜单），首次访问自动建表，无需新环境变量。三类初始均为空，不预置示例或虚构排名。

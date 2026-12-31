@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+const source = fs.readFileSync(new URL("../lib/rankings.ts", import.meta.url),"utf8");
+const compiled = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {isRankingCategory,validateRankingData,rankRows,numericColumns} = await import("data:text/javascript;base64,"+Buffer.from(compiled).toString("base64"));
+for (const category of ["power","storage","tier1"]) assert(isRankingCategory(category));
+assert(!isRankingCategory("unknown"));
+const data = validateRankingData({fileName:"test.csv",headers:["名称","指标（GWh）","另一指标"],rows:[["A","1,000","2"],["B","22","4"],["C","1,000",""],["D","","5"],["E","-1","1"]],nameIndex:0,metricIndex:1});
+assert.deepEqual(numericColumns(data),[1,2]);
+assert.deepEqual(rankRows(data).map(x=>[x.row[0],x.rank]),[["A",1],["C",1],["B",3],["E",4],["D",null]]);
+assert.deepEqual(rankRows(data,2).map(x=>[x.row[0],x.rank]),[["D",1],["B",2],["A",3],["E",4],["C",null]]);
+assert.throws(()=>validateRankingData({...data,headers:["名称","名称","指标"]}));
+assert.throws(()=>validateRankingData({...data,nameIndex:1,metricIndex:1}));
+assert.throws(()=>validateRankingData({...data,rows:[["A","无效","2"]]}));
+assert.throws(()=>validateRankingData({...data,rows:[["","10","2"]]}));
+console.log("PASS: category, CSV validation, numeric fields, sorting, ties and missing values");
