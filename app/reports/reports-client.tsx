@@ -26,7 +26,7 @@ export default function ReportsClient() {
   const loadReports=useCallback(async()=>{
     setLoading(true); setError("");
     try {
-      const params=new URLSearchParams();
+      const params=new URLSearchParams({category:"general"});
       if(query.trim()) params.set("q",query.trim());
       if(type) params.set("type",type);
       const res=await fetch("/api/reports?"+params.toString(),{cache:"no-store"});
@@ -39,10 +39,7 @@ export default function ReportsClient() {
   },[query,type]);
 
   useEffect(()=>{
-    fetch("/api/auth/report-session").then(r=>r.json()).then(d=>{
-      setAuthenticated(!!d.authenticated);
-      setChecking(false);
-    }).catch(()=>setChecking(false));
+    fetch("/api/auth/report-session").then(r=>r.json()).then(d=>{setAuthenticated(!!d.authenticated);setChecking(false);}).catch(()=>setChecking(false));
   },[]);
   useEffect(()=>{if(authenticated) loadReports();},[authenticated,loadReports]);
 
@@ -50,70 +47,45 @@ export default function ReportsClient() {
     e.preventDefault();setLoginError("");
     try {
       const res=await fetch("/api/auth/report-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
-      const data=await res.json();
-      if(!res.ok) throw new Error(data.error||"登录失败");
+      const data=await res.json();if(!res.ok) throw new Error(data.error||"登录失败");
       setAuthenticated(true);setPassword("");
     } catch(e){setLoginError(e instanceof Error?e.message:"登录失败");}
   }
-  async function logout(){
-    await fetch("/api/auth/report-logout",{method:"POST"});
-    setAuthenticated(false);setReports([]);
-  }
+  async function logout(){await fetch("/api/auth/report-logout",{method:"POST"});setAuthenticated(false);setReports([]);}
   async function upload(e:React.FormEvent){
-    e.preventDefault();
-    if(!file){setError("请先选择要上传的报告文件");return;}
+    e.preventDefault();if(!file){setError("请先选择要上传的报告文件");return;}
     if(file.size>12*1024*1024){setError("单个文件不能超过 12 MB");return;}
     setUploading(true);setError("");setMessage("");
     try {
-      const data=await new Promise<string>((resolve,reject)=>{
-        const reader=new FileReader();
-        reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");
-        reader.onerror=()=>reject(new Error("文件读取失败"));
-        reader.readAsDataURL(file);
-      });
-      const res=await fetch("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-        name:name.trim()||file.name,description,fileName:file.name,mimeType:file.type||"application/octet-stream",data
-      })});
-      const result=await res.json();
-      if(!res.ok) throw new Error(result.error||"上传失败");
+      const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(new Error("文件读取失败"));reader.readAsDataURL(file);});
+      const res=await fetch("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.trim()||file.name,description,fileName:file.name,mimeType:file.type||"application/octet-stream",category:"general",data})});
+      const result=await res.json();if(!res.ok) throw new Error(result.error||"上传失败");
       setName("");setDescription("");setFile(null);if(fileRef.current)fileRef.current.value="";
-      setMessage("报告已安全保存到云端。");
-      await loadReports();
+      setMessage("报告已安全保存到云端。");await loadReports();
     } catch(e){setError(e instanceof Error?e.message:"上传失败");}
     finally{setUploading(false);}
   }
   async function removeReport(report:Report){
     if(!window.confirm("确定删除报告「"+report.name+"」吗？此操作不可恢复。"))return;
-    try{
-      const res=await fetch("/api/reports/"+report.id,{method:"DELETE"});
-      const data=await res.json();
-      if(!res.ok)throw new Error(data.error||"删除失败");
-      setReports(old=>old.filter(r=>r.id!==report.id));setMessage("报告已删除。");
-    }catch(e){setError(e instanceof Error?e.message:"删除失败");}
+    try{const res=await fetch("/api/reports/"+report.id,{method:"DELETE"});const data=await res.json();if(!res.ok)throw new Error(data.error||"删除失败");setReports(old=>old.filter(r=>r.id!==report.id));setMessage("报告已删除。");}
+    catch(e){setError(e instanceof Error?e.message:"删除失败");}
   }
-  function download(report:Report){
-    const a=document.createElement("a");
-    a.href="/api/reports/"+report.id+"/download";
-    a.download=report.file_name;
-    document.body.appendChild(a);a.click();a.remove();
-  }
+  function download(report:Report){const a=document.createElement("a");a.href="/api/reports/"+report.id+"/download";a.download=report.file_name;document.body.appendChild(a);a.click();a.remove();}
 
   if(checking)return <main className="reports-screen"><div className="reports-loading">正在检查报告中心访问权限…</div></main>;
   if(!authenticated)return <main className="reports-screen"><section className="reports-login">
-    <a className="reports-back" href="/">← 返回 DataInsight</a>
-    <div className="reports-logo">DI</div><div className="reports-kicker">DATAINSIGHT / PRIVATE WORKSPACE</div>
+    <a className="reports-back" href="/">← 返回 DataInsight</a><div className="reports-logo">DI</div><div className="reports-kicker">DATAINSIGHT / PRIVATE WORKSPACE</div>
     <h1>报告中心</h1><p>登录后管理云端分析报告和文档。</p>
     <form onSubmit={login}><label htmlFor="report-password">访问密码</label><input id="report-password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="输入报告中心密码" required/>
-      {loginError&&<div className="reports-error">{loginError}</div>}<button className="reports-primary" type="submit">安全登录</button>
-    </form><small>访问密码由平台管理员在 Railway 环境变量中设置。</small>
+      {loginError&&<div className="reports-error">{loginError}</div>}<button className="reports-primary" type="submit">安全登录</button></form><small>访问密码由平台管理员在 Railway 环境变量中设置。</small>
   </section></main>;
 
   return <main className="reports-screen"><div className="reports-wrap">
-    <header className="reports-header"><div><a className="reports-back" href="/">← 返回 DataInsight 工作台</a><div className="reports-kicker">DATAINSIGHT / DOCUMENT MANAGEMENT</div><h1>报告中心</h1><p>集中存储、浏览、检索和下载项目报告。</p></div><button className="reports-logout" onClick={logout}>退出登录</button></header>
+    <header className="reports-header"><div><a className="reports-back" href="/">← 返回 DataInsight 工作台</a><div className="reports-kicker">DATAINSIGHT / DOCUMENT MANAGEMENT</div><h1>报告中心</h1><p>集中存储、浏览、检索和下载项目报告。</p><p><a href="/research">进入行研报告板块 →</a></p></div><button className="reports-logout" onClick={logout}>退出登录</button></header>
     <section className="reports-upload"><div className="reports-section-title"><div><h2>上传报告</h2><p>支持 PDF、Word、Excel、PowerPoint、CSV、HTML 及其他文件，单个文件最大 12 MB。</p></div><span className="reports-cloud">云端存储</span></div>
       <form onSubmit={upload} className="reports-upload-grid">
-        <div><label>报告名称</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="例如：2026 年全球储能市场报告"/></div>
-        <div><label>关键词 / 备注</label><input value={description} onChange={e=>setDescription(e.target.value)} placeholder="例如：储能、英国、项目融资、季度报告"/></div>
+        <div><label>报告名称</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="例如：项目分析报告"/></div>
+        <div><label>关键词 / 备注</label><input value={description} onChange={e=>setDescription(e.target.value)} placeholder="例如：储能、英国、项目融资"/></div>
         <div className="reports-file-field"><label>选择报告文件</label><input ref={fileRef} type="file" onChange={e=>setFile(e.target.files?.[0]||null)} required/></div>
         <button className="reports-primary reports-upload-button" type="submit" disabled={uploading}>{uploading?"正在上传…":"上传并保存"}</button>
       </form>
