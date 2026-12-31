@@ -12,12 +12,14 @@ export async function GET(request: NextRequest) {
     await ensureReportsTable();
     const q = (request.nextUrl.searchParams.get("q") || "").trim();
     const type = (request.nextUrl.searchParams.get("type") || "").trim();
+    const category = (request.nextUrl.searchParams.get("category") || "").trim();
     const values: unknown[] = [];
     let where = "";
-    if (q) { values.push("%" + q + "%"); where += ` AND (name ILIKE $1 OR description ILIKE $1 OR file_name ILIKE $1)`; }
+    if (q) { values.push("%" + q + "%"); where += ` AND (name ILIKE $${values.length} OR description ILIKE $${values.length} OR file_name ILIKE $${values.length} OR industry ILIKE $${values.length} OR region ILIKE $${values.length} OR publisher ILIKE $${values.length})`; }
     if (type) { values.push(type); where += ` AND mime_type = $${values.length}`; }
+    if (category) { values.push(category); where += ` AND category = $${values.length}`; }
     const result = await getPool().query(
-      `SELECT id, name, description, file_name, mime_type, file_size, created_at FROM datainsight_reports WHERE TRUE ${where} ORDER BY created_at DESC LIMIT 300`,
+      `SELECT id, name, description, file_name, mime_type, file_size, category, industry, region, publisher, published_date, created_at FROM datainsight_reports WHERE TRUE ${where} ORDER BY created_at DESC LIMIT 300`,
       values
     );
     return NextResponse.json({ reports: result.rows });
@@ -35,6 +37,11 @@ export async function POST(request: NextRequest) {
     const description = String(body.description || "").trim().slice(0, 1000);
     const fileName = String(body.fileName || "report").split(/[\\/]/).pop()!.slice(0, 240);
     const mimeType = String(body.mimeType || "application/octet-stream").slice(0, 150);
+    const category = body.category === "research" ? "research" : "general";
+    const industry = String(body.industry || "").trim().slice(0, 120);
+    const region = String(body.region || "").trim().slice(0, 120);
+    const publisher = String(body.publisher || "").trim().slice(0, 180);
+    const publishedDate = String(body.publishedDate || "").trim();
     const encoded = String(body.data || "");
     if (!name || !encoded) return NextResponse.json({ error: "报告名称和文件内容不能为空" }, { status: 400 });
     if (encoded.length > 16 * 1024 * 1024) return NextResponse.json({ error: "文件过大，单个文件上限为 12 MB" }, { status: 413 });
@@ -43,8 +50,8 @@ export async function POST(request: NextRequest) {
     await ensureReportsTable();
     const id = randomUUID();
     await getPool().query(
-      "INSERT INTO datainsight_reports (id,name,description,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-      [id, name, description, fileName, mimeType, data.length, data]
+      "INSERT INTO datainsight_reports (id,name,description,file_name,mime_type,file_size,file_data,category,industry,region,publisher,published_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULLIF($12,'')::date)",
+      [id, name, description, fileName, mimeType, data.length, data, category, industry, region, publisher, publishedDate]
     );
     return NextResponse.json({ id }, { status: 201 });
   } catch (error) {
