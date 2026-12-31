@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { hasReportSession } from "@/lib/report-session";
+import { getReportRole } from "@/lib/report-session";
 export const dynamic = "force-dynamic";
 export async function GET() {
-  return NextResponse.json({ authenticated: await hasReportSession() });
+  const role = await getReportRole();
+  return NextResponse.json({ authenticated: role !== null, role }, { headers: { "Cache-Control": "no-store" } });
 }

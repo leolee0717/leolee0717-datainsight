@@ -29,6 +29,8 @@ async function migrateReportsTable() {
       industry TEXT NOT NULL DEFAULT '',
       region TEXT NOT NULL DEFAULT '',
       publisher TEXT NOT NULL DEFAULT '',
+      author TEXT NOT NULL DEFAULT '',
+      report_type TEXT NOT NULL DEFAULT '',
       published_date DATE,
       cover_data BYTEA,
       cover_mime_type TEXT,
@@ -41,6 +43,8 @@ async function migrateReportsTable() {
       ADD COLUMN IF NOT EXISTS industry TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS region TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS publisher TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS author TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS report_type TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS published_date DATE,
       ADD COLUMN IF NOT EXISTS cover_data BYTEA,
       ADD COLUMN IF NOT EXISTS cover_mime_type TEXT

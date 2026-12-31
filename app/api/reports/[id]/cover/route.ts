@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool, ensureReportsTable } from "@/lib/db";
-import { hasReportSession } from "@/lib/report-session";
+import { hasReportSession, requireReportAdmin } from "@/lib/report-session";
 import { decodeCover } from "@/lib/report-cover";
 
 export const runtime = "nodejs";
@@ -23,7 +23,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 }
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!(await hasReportSession())) return NextResponse.json({ error: "请先登录报告中心" }, { status: 401 });
+  const denied = await requireReportAdmin();
+  if (denied) return denied;
   try {
     const { id } = await context.params;
     const body = await request.json();

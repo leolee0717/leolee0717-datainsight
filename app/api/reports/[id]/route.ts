@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { ensureReportsTable, getPool } from "@/lib/db";
-import { hasReportSession } from "@/lib/report-session";
+import { requireReportAdmin } from "@/lib/report-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!(await hasReportSession())) return NextResponse.json({ error: "请先登录报告中心" }, { status: 401 });
+  const denied = await requireReportAdmin();
+  if (denied) return denied;
   try {
     const { id } = await context.params;
     await ensureReportsTable();
@@ -20,13 +21,15 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!(await hasReportSession())) return NextResponse.json({ error: "请先登录报告中心" }, { status: 401 });
+  const denied = await requireReportAdmin();
+  if (denied) return denied;
   try {
-    const { publisher } = await request.json();
-    if (!["BNEF", "Infolink", "SNE Research", "Mobility Global"].includes(publisher)) return NextResponse.json({ error: "请选择四个研究机构之一" }, { status: 400 });
+    const { publisher, author, reportType } = await request.json();
+    if (publisher !== undefined && !["BNEF", "Infolink", "SNE Research", "Mobility Global"].includes(publisher)) return NextResponse.json({ error: "请选择四个研究机构之一" }, { status: 400 });
+    if ((author !== undefined && typeof author !== "string") || (reportType !== undefined && typeof reportType !== "string")) return NextResponse.json({ error: "报告分类信息无效" }, { status: 400 });
     const { id } = await context.params;
     await ensureReportsTable();
-    const result = await getPool().query("UPDATE datainsight_reports SET publisher=$1 WHERE id=$2 AND category='research'", [publisher, id]);
+    const result = await getPool().query("UPDATE datainsight_reports SET publisher=COALESCE($1,publisher), author=COALESCE($2,author), report_type=COALESCE($3,report_type) WHERE id=$4 AND category='research'", [publisher ?? null, author?.trim().slice(0,180) ?? null, reportType?.trim().slice(0,120) ?? null, id]);
     if (!result.rowCount) return NextResponse.json({ error: "行研报告不存在" }, { status: 404 });
     return NextResponse.json({ success: true });
   } catch (error) {
