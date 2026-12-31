@@ -33,3 +33,8 @@ npm run dev
 
 ## 技术栈
 Next.js 15、React 18、TypeScript、PostgreSQL（pg）、Recharts、PapaParse、Lucide。
+
+## 行研报告（/research）
+
+左侧导航和主题页支持 BNEF、Infolink、SNE Research、Mobility Global。既有行研报告按发布机构名称自动匹配；无法匹配的报告保留在「全部」，可手动调整主题。卡片可展示自定义 JPG/PNG/WebP 封面（2 MB 内），PDF 未指定封面时在浏览器通过 PDF.js 提取首页。对于旧 PDF，在访问卡片时尝试渲染首页；受密码保护或无法解析的文件可手动补充封面。报告文件仍限制为 12 MB。
+现有数据库会在首次使用时自动增加两个可空封面字段，不需要添加新的环境变量。所有报告与封面接口继续使用原报告中心登录会话。

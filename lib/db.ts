@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 
-const globalForPg = globalThis as unknown as { reportPool?: Pool };
+const globalForPg = globalThis as unknown as { reportPool?: Pool; reportsTableReady?: Promise<void> };
 export function getPool() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not configured");
   if (!globalForPg.reportPool) {
@@ -15,7 +15,7 @@ export function getPool() {
   return globalForPg.reportPool;
 }
 
-export async function ensureReportsTable() {
+async function migrateReportsTable() {
   await getPool().query(`
     CREATE TABLE IF NOT EXISTS datainsight_reports (
       id UUID PRIMARY KEY,
@@ -30,6 +30,8 @@ export async function ensureReportsTable() {
       region TEXT NOT NULL DEFAULT '',
       publisher TEXT NOT NULL DEFAULT '',
       published_date DATE,
+      cover_data BYTEA,
+      cover_mime_type TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
@@ -39,6 +41,18 @@ export async function ensureReportsTable() {
       ADD COLUMN IF NOT EXISTS industry TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS region TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS publisher TEXT NOT NULL DEFAULT '',
-      ADD COLUMN IF NOT EXISTS published_date DATE
+      ADD COLUMN IF NOT EXISTS published_date DATE,
+      ADD COLUMN IF NOT EXISTS cover_data BYTEA,
+      ADD COLUMN IF NOT EXISTS cover_mime_type TEXT
   `);
+}
+
+export function ensureReportsTable() {
+  if (!globalForPg.reportsTableReady) {
+    globalForPg.reportsTableReady = migrateReportsTable().catch(error => {
+      globalForPg.reportsTableReady = undefined;
+      throw error;
+    });
+  }
+  return globalForPg.reportsTableReady;
 }
