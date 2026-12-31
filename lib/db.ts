@@ -25,7 +25,20 @@ export async function ensureReportsTable() {
       mime_type TEXT NOT NULL,
       file_size BIGINT NOT NULL,
       file_data BYTEA NOT NULL,
+      category TEXT NOT NULL DEFAULT 'general',
+      industry TEXT NOT NULL DEFAULT '',
+      region TEXT NOT NULL DEFAULT '',
+      publisher TEXT NOT NULL DEFAULT '',
+      published_date DATE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `);
+  await getPool().query(`
+    ALTER TABLE datainsight_reports
+      ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'general',
+      ADD COLUMN IF NOT EXISTS industry TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS region TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS publisher TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS published_date DATE
   `);
 }
